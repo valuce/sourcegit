@@ -90,6 +90,7 @@ namespace SourceGit.Views
 
             _leftSidebarGroups =
             [
+                (PinnedBranchGroupHeader, PinnedBranchTree),
                 (LocalBranchGroupHeader, LocalBranchTree),
                 (RemoteGroupHeader, RemoteBranchTree),
                 (TagGroupHeader, TagsList),
@@ -204,20 +205,30 @@ namespace SourceGit.Views
             e.Handled = true;
         }
 
+        private void OnPinnedBranchTreeSelectionChanged(object _1, RoutedEventArgs _2)
+        {
+            LocalBranchTree.UnselectAll();
+            RemoteBranchTree.UnselectAll();
+            TagsList.UnselectAll();
+        }
+
         private void OnLocalBranchTreeSelectionChanged(object _1, RoutedEventArgs _2)
         {
+            PinnedBranchTree.UnselectAll();
             RemoteBranchTree.UnselectAll();
             TagsList.UnselectAll();
         }
 
         private void OnRemoteBranchTreeSelectionChanged(object _1, RoutedEventArgs _2)
         {
+            PinnedBranchTree.UnselectAll();
             LocalBranchTree.UnselectAll();
             TagsList.UnselectAll();
         }
 
         private void OnTagsSelectionChanged(object _1, RoutedEventArgs _2)
         {
+            PinnedBranchTree.UnselectAll();
             LocalBranchTree.UnselectAll();
             RemoteBranchTree.UnselectAll();
         }
@@ -319,6 +330,7 @@ namespace SourceGit.Views
                 return;
 
             // All groups share the same scroll viewer, so every list is simply as tall as all of its rows.
+            PinnedBranchTree.Height = PinnedBranchTree.Rows.Count * 24.0;
             LocalBranchTree.Height = LocalBranchTree.Rows.Count * 24.0;
             RemoteBranchTree.Height = RemoteBranchTree.Rows.Count * 24.0;
             TagsList.Height = TagsList.Rows * 24.0;

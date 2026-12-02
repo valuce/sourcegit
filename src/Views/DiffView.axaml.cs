@@ -24,6 +24,7 @@ namespace SourceGit.Views
                 BtnGotoPrevChange.HotKey = hotkeys.Get("Diff.GotoPrevChange");
                 BtnGotoNextChange.HotKey = hotkeys.Get("Diff.GotoNextChange");
                 BtnGotoLastChange.HotKey = hotkeys.Get("Diff.GotoLastChange");
+                BtnGotoLine.HotKey = hotkeys.Get("Diff.GotoLine");
                 BtnOpenExternalMergeTool.HotKey = hotkeys.Get("Diff.OpenExternalMergeTool");
             }
             else
@@ -32,6 +33,7 @@ namespace SourceGit.Views
                 BtnGotoPrevChange.HotKey = null;
                 BtnGotoNextChange.HotKey = null;
                 BtnGotoLastChange.HotKey = null;
+                BtnGotoLine.HotKey = null;
                 BtnOpenExternalMergeTool.HotKey = null;
             }
         }
@@ -81,6 +83,12 @@ namespace SourceGit.Views
         private void OnGotoLastChange(object _, RoutedEventArgs e)
         {
             this.FindDescendantOfType<ThemedTextDiffPresenter>()?.GotoChange(ViewModels.BlockNavigationDirection.Last);
+            e.Handled = true;
+        }
+
+        private void OnGotoLine(object _, RoutedEventArgs e)
+        {
+            this.FindDescendantOfType<TextDiffView>()?.ShowGotoLine();
             e.Handled = true;
         }
 

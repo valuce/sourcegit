@@ -48,20 +48,20 @@ namespace SourceGit.Views
                 ver = ver.Substring(0, endOfTagIdx);
 
             // Fork builds are tagged with a third number (v2026.23.1) and released in the fork.
-            var repo = ver.Split('.').Length > 2 ? Models.SelfUpdater.Repository : "sourcegit-scm/sourcegit";
+            var repo = ver.Split('.').Length > 2 ? Models.SelfUpdater.Repository : "sourcegit-org/sourcegit";
             Native.OS.OpenBrowser($"https://github.com/{repo}/releases/tag/{ver}");
             e.Handled = true;
         }
 
         private void OnVisitWebsite(object _, RoutedEventArgs e)
         {
-            Native.OS.OpenBrowser("https://sourcegit-scm.github.io/");
+            Native.OS.OpenBrowser("https://sourcegit-org.github.io/");
             e.Handled = true;
         }
 
         private void OnVisitSourceCode(object _, RoutedEventArgs e)
         {
-            Native.OS.OpenBrowser("https://github.com/sourcegit-scm/sourcegit");
+            Native.OS.OpenBrowser("https://github.com/sourcegit-org/sourcegit");
             e.Handled = true;
         }
 

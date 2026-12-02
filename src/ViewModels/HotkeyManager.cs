@@ -122,6 +122,7 @@ namespace SourceGit.ViewModels
             Add("Diff.GotoPrevChange", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "Diff.Prev", Key.Up, cmd | KeyModifiers.Alt, false);
             Add("Diff.GotoNextChange", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "Diff.Next", Key.Down, cmd | KeyModifiers.Alt, false);
             Add("Diff.GotoLastChange", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "Diff.Last", Key.End, cmd | KeyModifiers.Alt, false);
+            Add("Diff.GotoLine", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "GotoLine", Key.G, cmd, false);
             Add("Diff.OpenExternalMergeTool", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "Diff.UseMerger", Key.D, cmd | KeyModifiers.Shift, false);
             Add("Diff.StageChunk", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "Hotkeys.Diff.StageChunk", Key.S, cmd, false);
             Add("Diff.UnstageChunk", Models.HotkeyGroup.Diff, Models.HotkeyScope.Repository, "Hotkeys.Diff.UnstageChunk", Key.U, cmd, false);
