@@ -98,7 +98,7 @@
       </Border>
 
       <!-- Unstaged -->
-      <Grid Grid.Row="1" RowDefinitions="28,*">
+      <Grid Grid.Row="1" RowDefinitions="28,Auto,*">
         <!-- Unstaged Toolbar -->
         <Border Grid.Row="0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border0}">
           <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
@@ -169,8 +169,26 @@
           </Grid>
         </Border>
 
+        <!-- Local changes auto-stashed by `git merge` and held back until the merge is committed or aborted -->
+        <Border Grid.Row="1"
+                Padding="8,4"
+                BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource Brush.Border0}"
+                Background="{DynamicResource Brush.Contents}"
+                IsVisible="{Binding HasPendingAutoStash, Mode=OneWay}"
+                ToolTip.Tip="{DynamicResource Text.WorkingCopy.AutoStashPending.Tip}">
+          <Grid ColumnDefinitions="Auto,*">
+            <Path Grid.Column="0" Width="12" Height="12" Margin="0,2,0,0" VerticalAlignment="Top" Fill="DarkOrange" Data="{StaticResource Icons.Stashes}"/>
+            <TextBlock Grid.Column="1"
+                       Margin="6,0,0,0"
+                       Foreground="DarkOrange"
+                       Text="{DynamicResource Text.WorkingCopy.AutoStashPending}"
+                       TextWrapping="Wrap"/>
+          </Grid>
+        </Border>
+
         <!-- Unstaged Changes -->
-        <v:ChangeCollectionView Grid.Row="1"
+        <v:ChangeCollectionView Grid.Row="2"
                                 x:Name="UnstagedChangesView"
                                 IsUnstagedChange="True"
                                 Background="{DynamicResource Brush.Contents}"

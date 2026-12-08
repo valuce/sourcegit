@@ -23,6 +23,17 @@ namespace SourceGit.ViewModels
             set;
         }
 
+        public bool CanAutoStash
+        {
+            get => _repo.LocalChangesCount > 0 && Native.OS.GitVersion >= Models.GitVersions.MERGE_AUTOSTASH;
+        }
+
+        public bool AutoStash
+        {
+            get;
+            set;
+        } = Preferences.Instance.UseStashAndReapplyByDefault;
+
         public MergeMultiple(Repository repo, List<Models.Commit> commits)
         {
             _repo = repo;
@@ -49,13 +60,20 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog("Merge Multiple Heads");
             Use(log);
 
+            var autoStash = AutoStash && CanAutoStash;
+            var stashBefore = autoStash ? await new Commands.QueryRevisionByRefName(_repo.FullPath, "refs/stash").GetResultAsync() : null;
+
             await new Commands.Merge(
                 _repo.FullPath,
                 ConvertTargetToMergeSources(),
                 AutoCommit,
-                Strategy.Arg)
+                Strategy.Arg,
+                autoStash)
                 .Use(log)
                 .ExecAsync();
+
+            if (autoStash)
+                await Merge.NotifyIfAutoStashKeptAsync(_repo, stashBefore);
 
             log.Complete();
             return true;

@@ -50,6 +50,11 @@ namespace SourceGit.ViewModels
             private set => SetProperty(ref _inProgressContext, value);
         }
 
+        public bool HasPendingAutoStash
+        {
+            get => _pendingAutoStash != null;
+        }
+
         public bool IsStaging
         {
             get => _isStaging;
@@ -833,8 +838,45 @@ namespace SourceGit.ViewModels
                 SetDetail(null, false);
         }
 
+        // `git merge --autostash` keeps the local changes in `MERGE_AUTOSTASH` while the merge waits for a commit
+        // (conflicts, `--squash`, `--no-commit`). Git reapplies them on commit or `merge --abort`, and moves them to the
+        // stash list when it cannot: conflicts while reapplying, `reset`, `merge --quit`, switching branches.
+        private void UpdatePendingAutoStash()
+        {
+            string pending = null;
+            var file = Path.Combine(_repo.GitDir, "MERGE_AUTOSTASH");
+            if (File.Exists(file))
+            {
+                try
+                {
+                    pending = File.ReadAllText(file).Trim();
+                }
+                catch
+                {
+                    pending = string.Empty;
+                }
+            }
+
+            if (string.Equals(pending, _pendingAutoStash, StringComparison.Ordinal))
+                return;
+
+            var old = _pendingAutoStash;
+            _pendingAutoStash = pending;
+            OnPropertyChanged(nameof(HasPendingAutoStash));
+
+            // Git stores the very same stash commit when it moves the pending changes to the stash list.
+            if (!string.IsNullOrEmpty(old))
+            {
+                var top = new Commands.QueryRevisionByRefName(_repo.FullPath, "refs/stash").GetResult();
+                if (old.Equals(top, StringComparison.Ordinal))
+                    _repo.SendNotification(App.Text("Merge.AutoStashKept"));
+            }
+        }
+
         private void UpdateInProgressState()
         {
+            UpdatePendingAutoStash();
+
             var oldType = _inProgressContext != null ? _inProgressContext.GetType() : null;
 
             if (File.Exists(Path.Combine(_repo.GitDir, "CHERRY_PICK_HEAD")))
@@ -1018,6 +1060,7 @@ namespace SourceGit.ViewModels
 
         private bool _hasUnsolvedConflicts = false;
         private InProgressContext _inProgressContext = null;
+        private string _pendingAutoStash = null;
         private string _autoLoadedCommitMessage = null;
     }
 }
