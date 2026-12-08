@@ -54,6 +54,17 @@ namespace SourceGit.ViewModels
             private set => SetProperty(ref _testingState, value);
         }
 
+        public bool CanAutoStash
+        {
+            get => _repo.LocalChangesCount > 0 && Native.OS.GitVersion >= Models.GitVersions.MERGE_AUTOSTASH;
+        }
+
+        public bool AutoStash
+        {
+            get;
+            set;
+        } = Preferences.Instance.UseStashAndReapplyByDefault;
+
         public Merge(Repository repo, Models.Branch source, string into, bool forceFastForward)
         {
             _repo = repo;
@@ -106,9 +117,17 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog($"Merging '{_sourceName}' into '{Into}'");
             Use(log);
 
-            var succ = await new Commands.Merge(_repo.FullPath, _sourceName, Mode.Arg, _canEditMessage && Edit)
+            // With `--autostash` git itself takes care of the local changes: it reapplies them when the merge ends (right
+            // away, or on commit / `merge --abort` after conflicts) and keeps them in the stash list when it cannot.
+            var autoStash = AutoStash && CanAutoStash;
+            var stashBefore = autoStash ? await new Commands.QueryRevisionByRefName(_repo.FullPath, "refs/stash").GetResultAsync() : null;
+
+            var succ = await new Commands.Merge(_repo.FullPath, _sourceName, Mode.Arg, _canEditMessage && Edit, autoStash)
                 .Use(log)
                 .ExecAsync();
+
+            if (autoStash)
+                await NotifyIfAutoStashKeptAsync(_repo, stashBefore);
 
             if (succ)
             {
@@ -131,6 +150,15 @@ namespace SourceGit.ViewModels
             }
 
             return true;
+        }
+
+        // Reapplying the auto-stashed changes may conflict with the merge result. Git then leaves them in the stash list
+        // as 'autostash' but still exits with 0, so the only trace is a new stash entry.
+        public static async Task NotifyIfAutoStashKeptAsync(Repository repo, string stashBefore)
+        {
+            var stashAfter = await new Commands.QueryRevisionByRefName(repo.FullPath, "refs/stash").GetResultAsync();
+            if (!string.IsNullOrEmpty(stashAfter) && !stashAfter.Equals(stashBefore, StringComparison.Ordinal))
+                repo.SendNotification(App.Text("Merge.AutoStashKept"));
         }
 
         private Models.MergeMode AutoSelectMergeMode()
