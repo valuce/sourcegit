@@ -56,7 +56,8 @@ jobs:
           - runtime: win-x64
             os: windows-2022
           - runtime: osx-arm64
-            os: macos-latest
+            # Cross-built on an Intel runner: Apple Silicon runners are often not available.
+            os: macos-15-intel
           - runtime: linux-x64
             os: ubuntu-latest
             # An old glibc, so the AppImage runs on older distributions too.
