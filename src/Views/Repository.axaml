@@ -499,13 +499,26 @@
                             Margin="0,4,0,0"
                             HorizontalScrollBarVisibility="Disabled"
                             VerticalScrollBarVisibility="Auto">
-                <Grid x:Name="LeftSidebarGroups" RowDefinitions="Auto,Auto,28,Auto,28,Auto,28,Auto,28,Auto,28,Auto" LayoutUpdated="OnLeftSidebarLayoutUpdated">
+                <!-- NOTE: the rows of the groups are assigned in code, following the order the user arranged them in -->
+                <Grid x:Name="LeftSidebarGroups" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" LayoutUpdated="OnLeftSidebarLayoutUpdated">
                   <Grid.Styles>
                     <!-- All groups share the outer scroll viewer, so the lists show all their rows and never scroll by themselves -->
                     <Style Selector="ListBox.repo_left_content_list">
                       <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
                     </Style>
                   </Grid.Styles>
+
+                  <!-- Where a dragged group header will be dropped -->
+                  <Border Grid.Row="0" Grid.RowSpan="12"
+                          x:Name="LeftSidebarGroupDropIndicator"
+                          Height="2"
+                          Margin="6,0,4,0"
+                          VerticalAlignment="Top"
+                          CornerRadius="1"
+                          Background="{DynamicResource Brush.Accent}"
+                          IsHitTestVisible="False"
+                          IsVisible="False"
+                          ZIndex="2"/>
 
                   <!-- Pinned Branches -->
                   <ToggleButton Grid.Row="0"

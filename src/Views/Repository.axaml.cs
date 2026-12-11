@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 
 using Avalonia;
@@ -7,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace SourceGit.Views
@@ -88,15 +91,27 @@ namespace SourceGit.Views
             _sidebarWidth = new GridLength(ViewModels.Preferences.Instance.Layout.RepositorySidebarWidth);
             InitializeComponent();
 
-            _leftSidebarGroups =
+            _defaultLeftSidebarGroups =
             [
-                (PinnedBranchGroupHeader, PinnedBranchTree),
-                (LocalBranchGroupHeader, LocalBranchTree),
-                (RemoteGroupHeader, RemoteBranchTree),
-                (TagGroupHeader, TagsList),
-                (SubmoduleGroupHeader, SubmoduleList),
-                (WorktreeGroupHeader, WorktreeList),
+                ("PinnedBranches", PinnedBranchGroupHeader, PinnedBranchTree),
+                ("LocalBranches", LocalBranchGroupHeader, LocalBranchTree),
+                ("Remotes", RemoteGroupHeader, RemoteBranchTree),
+                ("Tags", TagGroupHeader, TagsList),
+                ("Submodules", SubmoduleGroupHeader, SubmoduleList),
+                ("Worktrees", WorktreeGroupHeader, WorktreeList),
             ];
+            _leftSidebarGroups = [.. _defaultLeftSidebarGroups];
+
+            foreach (var (_, header, _) in _defaultLeftSidebarGroups)
+            {
+                header.AddHandler(PointerPressedEvent, OnLeftSidebarGroupHeaderPointerPressed, RoutingStrategies.Tunnel);
+                header.AddHandler(PointerMovedEvent, OnLeftSidebarGroupHeaderPointerMoved, RoutingStrategies.Tunnel, true);
+                header.AddHandler(PointerReleasedEvent, OnLeftSidebarGroupHeaderPointerReleased, RoutingStrategies.Tunnel);
+                header.PointerCaptureLost += OnLeftSidebarGroupHeaderPointerCaptureLost;
+                header.ContextRequested += OnLeftSidebarGroupHeaderContextRequested;
+            }
+
+            ApplyLeftSidebarGroupOrder();
 
             LeftSidebarGroups.AddHandler(RequestBringIntoViewEvent, OnLeftSidebarRequestBringIntoView);
             LeftSidebarGroups.AddHandler(KeyDownEvent, OnLeftSidebarKeyDown, RoutingStrategies.Tunnel);
@@ -106,7 +121,27 @@ namespace SourceGit.Views
         protected override void OnLoaded(RoutedEventArgs e)
         {
             base.OnLoaded(e);
+
+            // The order of the groups is shared by all repositories: follow it when it is changed in another tab.
+            var layout = ViewModels.Preferences.Instance.Layout;
+            layout.PropertyChanged -= OnLayoutPropertyChanged;
+            layout.PropertyChanged += OnLayoutPropertyChanged;
+
+            ApplyLeftSidebarGroupOrder();
             UpdateLeftSidebarLayout();
+        }
+
+        protected override void OnUnloaded(RoutedEventArgs e)
+        {
+            ViewModels.Preferences.Instance.Layout.PropertyChanged -= OnLayoutPropertyChanged;
+            CancelLeftSidebarGroupDrag();
+            base.OnUnloaded(e);
+        }
+
+        private void OnLayoutPropertyChanged(object _, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ViewModels.LayoutInfo.RepositorySidebarGroupOrder))
+                ApplyLeftSidebarGroupOrder();
         }
 
         private void OnDragOverPatchFile(object _, DragEventArgs e)
@@ -344,7 +379,7 @@ namespace SourceGit.Views
             // NOTE: use the real (pixel-snapped) position of the scrolled content rather than the raw scroll offset,
             //       otherwise pinned headers can be off by a fraction of a pixel and let the rows below show through.
             var offset = -LeftSidebarGroups.Bounds.Top;
-            foreach (var (header, content) in _leftSidebarGroups)
+            foreach (var (_, header, content) in _leftSidebarGroups)
             {
                 var top = header.Bounds.Top;
                 var end = content.IsVisible ? content.Bounds.Bottom : header.Bounds.Bottom;
@@ -378,6 +413,13 @@ namespace SourceGit.Views
 
         private void OnLeftSidebarKeyDown(object _, KeyEventArgs e)
         {
+            if (e.Key == Key.Escape && _isDraggingLeftSidebarGroup)
+            {
+                CancelLeftSidebarGroupDrag();
+                e.Handled = true;
+                return;
+            }
+
             if (e.KeyModifiers != KeyModifiers.None)
                 return;
 
@@ -577,6 +619,324 @@ namespace SourceGit.Views
             LeftSidebarScroller.ScrollToHome();
         }
 
+        private void ApplyLeftSidebarGroupOrder()
+        {
+            // The groups the user arranged come first, in that order. The others keep their default order after them.
+            var saved = ViewModels.Preferences.Instance.Layout.RepositorySidebarGroupOrder;
+            var ordered = new List<(string Id, ToggleButton Header, Control Content)>(_defaultLeftSidebarGroups.Length);
+            if (saved != null)
+            {
+                foreach (var id in saved)
+                {
+                    var index = Array.FindIndex(_defaultLeftSidebarGroups, g => g.Id.Equals(id, StringComparison.Ordinal));
+                    if (index >= 0 && !ordered.Contains(_defaultLeftSidebarGroups[index]))
+                        ordered.Add(_defaultLeftSidebarGroups[index]);
+                }
+            }
+
+            foreach (var group in _defaultLeftSidebarGroups)
+            {
+                if (!ordered.Contains(group))
+                    ordered.Add(group);
+            }
+
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var group = ordered[i];
+                _leftSidebarGroups[i] = group;
+                Grid.SetRow(group.Header, i * 2);
+                Grid.SetRow(group.Content, i * 2 + 1);
+            }
+        }
+
+        private void MoveLeftSidebarGroup(int from, int before)
+        {
+            // Puts the group at `from` right before the group at `before`, or after all of them when `before` is their count.
+            if (from < 0 || from >= _leftSidebarGroups.Length || before < 0 || before > _leftSidebarGroups.Length)
+                return;
+
+            var to = before > from ? before - 1 : before;
+            if (to == from)
+                return;
+
+            var ids = new List<string>(_leftSidebarGroups.Length);
+            foreach (var group in _leftSidebarGroups)
+                ids.Add(group.Id);
+
+            var (id, header, _) = _leftSidebarGroups[from];
+            ids.RemoveAt(from);
+            ids.Insert(to, id);
+
+            ViewModels.Preferences.Instance.Layout.RepositorySidebarGroupOrder = ids;
+            ApplyLeftSidebarGroupOrder();
+            Dispatcher.UIThread.Post(() => header.BringIntoView(), DispatcherPriority.Background);
+        }
+
+        private bool IsLeftSidebarGroupOrderDefault()
+        {
+            for (var i = 0; i < _leftSidebarGroups.Length; i++)
+            {
+                if (_leftSidebarGroups[i].Header != _defaultLeftSidebarGroups[i].Header)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private int FindVisibleLeftSidebarGroup(int start, int step)
+        {
+            for (var i = start; i >= 0 && i < _leftSidebarGroups.Length; i += step)
+            {
+                if (_leftSidebarGroups[i].Header.IsVisible)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        private void OnLeftSidebarGroupHeaderContextRequested(object sender, ContextRequestedEventArgs e)
+        {
+            if (sender is not ToggleButton header)
+                return;
+
+            var index = Array.FindIndex(_leftSidebarGroups, g => g.Header == header);
+            if (index < 0)
+                return;
+
+            // Hidden groups (no pinned branches...) are skipped: moving past them would change nothing on screen.
+            var prev = FindVisibleLeftSidebarGroup(index - 1, -1);
+            var next = FindVisibleLeftSidebarGroup(index + 1, 1);
+
+            var moveToTop = new MenuItem();
+            moveToTop.Header = App.Text("Repository.SidebarGroup.MoveToTop");
+            moveToTop.Icon = this.CreateMenuIcon("Icons.Top");
+            moveToTop.IsEnabled = prev >= 0;
+            moveToTop.Click += (_, ev) =>
+            {
+                MoveLeftSidebarGroup(index, 0);
+                ev.Handled = true;
+            };
+
+            var moveUp = new MenuItem();
+            moveUp.Header = App.Text("Repository.SidebarGroup.MoveUp");
+            moveUp.Icon = this.CreateMenuIcon("Icons.Up");
+            moveUp.IsEnabled = prev >= 0;
+            moveUp.Click += (_, ev) =>
+            {
+                MoveLeftSidebarGroup(index, prev);
+                ev.Handled = true;
+            };
+
+            var moveDown = new MenuItem();
+            moveDown.Header = App.Text("Repository.SidebarGroup.MoveDown");
+            moveDown.Icon = this.CreateMenuIcon("Icons.Down");
+            moveDown.IsEnabled = next >= 0;
+            moveDown.Click += (_, ev) =>
+            {
+                MoveLeftSidebarGroup(index, next + 1);
+                ev.Handled = true;
+            };
+
+            var moveToBottom = new MenuItem();
+            moveToBottom.Header = App.Text("Repository.SidebarGroup.MoveToBottom");
+            moveToBottom.Icon = this.CreateMenuIcon("Icons.Bottom");
+            moveToBottom.IsEnabled = next >= 0;
+            moveToBottom.Click += (_, ev) =>
+            {
+                MoveLeftSidebarGroup(index, _leftSidebarGroups.Length);
+                ev.Handled = true;
+            };
+
+            var reset = new MenuItem();
+            reset.Header = App.Text("Repository.SidebarGroup.ResetOrder");
+            reset.Icon = this.CreateMenuIcon("Icons.Undo");
+            reset.IsEnabled = !IsLeftSidebarGroupOrderDefault();
+            reset.Click += (_, ev) =>
+            {
+                ViewModels.Preferences.Instance.Layout.RepositorySidebarGroupOrder = [];
+                ApplyLeftSidebarGroupOrder();
+                ev.Handled = true;
+            };
+
+            var menu = new ContextMenu();
+            menu.Items.Add(moveToTop);
+            menu.Items.Add(moveUp);
+            menu.Items.Add(moveDown);
+            menu.Items.Add(moveToBottom);
+            menu.Items.Add(new MenuItem() { Header = "-" });
+            menu.Items.Add(reset);
+            menu.Open(header);
+            e.Handled = true;
+        }
+
+        private void OnLeftSidebarGroupHeaderPointerPressed(object sender, PointerPressedEventArgs e)
+        {
+            CancelLeftSidebarGroupDrag();
+
+            if (sender is not ToggleButton header || !e.GetCurrentPoint(header).Properties.IsLeftButtonPressed)
+                return;
+
+            // A group is dragged by its header only: the buttons inside it (sort, add...) keep their own clicks.
+            if (e.Source is not Visual source || source.FindAncestorOfType<Button>(true) != header)
+                return;
+
+            _pressedLeftSidebarGroupHeader = header;
+            _leftSidebarGroupDragPos = e.GetPosition(LeftSidebarScroller);
+        }
+
+        private void OnLeftSidebarGroupHeaderPointerMoved(object sender, PointerEventArgs e)
+        {
+            if (_pressedLeftSidebarGroupHeader == null || sender != _pressedLeftSidebarGroupHeader)
+                return;
+
+            var header = _pressedLeftSidebarGroupHeader;
+            var pos = e.GetPosition(LeftSidebarScroller);
+            if (!_isDraggingLeftSidebarGroup)
+            {
+                if (!e.GetCurrentPoint(header).Properties.IsLeftButtonPressed)
+                {
+                    _pressedLeftSidebarGroupHeader = null;
+                    return;
+                }
+
+                var delta = pos - _leftSidebarGroupDragPos;
+                if (delta.X * delta.X + delta.Y * delta.Y < 64)
+                    return;
+
+                e.Pointer.Capture(header);
+                _leftSidebarGroupDragPointer = e.Pointer;
+                _isDraggingLeftSidebarGroup = true;
+                header.Opacity = 0.5;
+
+                if (_leftSidebarGroupAutoScrollTimer == null)
+                {
+                    _leftSidebarGroupAutoScrollTimer = new DispatcherTimer();
+                    _leftSidebarGroupAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(30);
+                    _leftSidebarGroupAutoScrollTimer.Tick += OnLeftSidebarGroupAutoScrollTick;
+                }
+
+                _leftSidebarGroupAutoScrollTimer.Start();
+            }
+
+            _leftSidebarGroupDragPos = pos;
+            UpdateLeftSidebarGroupDropTarget();
+            e.Handled = true;
+        }
+
+        private void OnLeftSidebarGroupHeaderPointerReleased(object _, PointerReleasedEventArgs e)
+        {
+            if (!_isDraggingLeftSidebarGroup)
+            {
+                _pressedLeftSidebarGroupHeader = null;
+                return;
+            }
+
+            var header = _pressedLeftSidebarGroupHeader;
+            var before = _leftSidebarGroupDropBefore;
+            StopLeftSidebarGroupDrag();
+
+            // The header was dropped, not clicked: its group must not be collapsed or expanded.
+            e.Handled = true;
+
+            if (before >= 0)
+                MoveLeftSidebarGroup(Array.FindIndex(_leftSidebarGroups, g => g.Header == header), before);
+        }
+
+        private void OnLeftSidebarGroupHeaderPointerCaptureLost(object sender, PointerCaptureLostEventArgs e)
+        {
+            if (sender == _pressedLeftSidebarGroupHeader && e.Source == sender)
+                CancelLeftSidebarGroupDrag();
+        }
+
+        private void OnLeftSidebarGroupAutoScrollTick(object _1, EventArgs _2)
+        {
+            if (!_isDraggingLeftSidebarGroup)
+                return;
+
+            // Scroll the sidebar while the dragged header is held near (or beyond) its top or bottom edge.
+            const double edge = 32;
+            var y = _leftSidebarGroupDragPos.Y;
+            var height = LeftSidebarScroller.Viewport.Height;
+            var step = 0.0;
+            if (y < edge)
+                step = Math.Max(-24, (y - edge) / 2);
+            else if (y > height - edge)
+                step = Math.Min(24, (y - height + edge) / 2);
+
+            var offset = LeftSidebarScroller.Offset;
+            var target = Math.Clamp(offset.Y + step, 0, Math.Max(0, LeftSidebarScroller.Extent.Height - height));
+            if (Math.Abs(target - offset.Y) < 0.5)
+                return;
+
+            LeftSidebarScroller.Offset = offset.WithY(target);
+            UpdateLeftSidebarGroupDropTarget();
+        }
+
+        private void UpdateLeftSidebarGroupDropTarget()
+        {
+            // Drop before the first group whose header is below the pointer, or after the last one.
+            var y = _leftSidebarGroupDragPos.Y + LeftSidebarScroller.Offset.Y;
+            var before = _leftSidebarGroups.Length;
+            var line = 0.0;
+            for (var i = 0; i < _leftSidebarGroups.Length; i++)
+            {
+                var (_, header, content) = _leftSidebarGroups[i];
+                if (!header.IsVisible)
+                    continue;
+
+                if (y < header.Bounds.Top + header.Bounds.Height * 0.5)
+                {
+                    before = i;
+                    line = header.Bounds.Top;
+                    break;
+                }
+
+                line = content.IsVisible ? content.Bounds.Bottom : header.Bounds.Bottom;
+            }
+
+            // Dropping the group right where it already is changes nothing: show no target then.
+            var from = Array.FindIndex(_leftSidebarGroups, g => g.Header == _pressedLeftSidebarGroupHeader);
+            var next = FindVisibleLeftSidebarGroup(from + 1, 1);
+            if (from < 0 || before == from || before == (next < 0 ? _leftSidebarGroups.Length : next))
+            {
+                _leftSidebarGroupDropBefore = -1;
+                LeftSidebarGroupDropIndicator.IsVisible = false;
+                return;
+            }
+
+            _leftSidebarGroupDropBefore = before;
+
+            var indicatorY = Math.Max(0, line - 1);
+            if (LeftSidebarGroupDropIndicator.RenderTransform is TranslateTransform translate)
+                translate.Y = indicatorY;
+            else
+                LeftSidebarGroupDropIndicator.RenderTransform = new TranslateTransform(0, indicatorY);
+
+            LeftSidebarGroupDropIndicator.IsVisible = true;
+        }
+
+        private void StopLeftSidebarGroupDrag()
+        {
+            if (_isDraggingLeftSidebarGroup)
+                _pressedLeftSidebarGroupHeader?.ClearValue(OpacityProperty);
+
+            _leftSidebarGroupAutoScrollTimer?.Stop();
+            LeftSidebarGroupDropIndicator.IsVisible = false;
+            _leftSidebarGroupDropBefore = -1;
+            _isDraggingLeftSidebarGroup = false;
+            _pressedLeftSidebarGroupHeader = null;
+            _leftSidebarGroupDragPointer = null;
+        }
+
+        private void CancelLeftSidebarGroupDrag()
+        {
+            var pointer = _isDraggingLeftSidebarGroup ? _leftSidebarGroupDragPointer : null;
+            StopLeftSidebarGroupDrag();
+
+            // Let go of the pointer, so that releasing the button later does not click the header either.
+            pointer?.Capture(null);
+        }
+
         private void OnOpenSortLocalBranchMenu(object sender, RoutedEventArgs e)
         {
             if (sender is Button button && DataContext is ViewModels.Repository repo)
@@ -743,7 +1103,14 @@ namespace SourceGit.Views
             }
         }
 
-        private readonly (ToggleButton Header, Control Content)[] _leftSidebarGroups;
+        private readonly (string Id, ToggleButton Header, Control Content)[] _defaultLeftSidebarGroups;
+        private readonly (string Id, ToggleButton Header, Control Content)[] _leftSidebarGroups;
+        private ToggleButton _pressedLeftSidebarGroupHeader = null;
+        private IPointer _leftSidebarGroupDragPointer = null;
+        private Point _leftSidebarGroupDragPos;
+        private bool _isDraggingLeftSidebarGroup = false;
+        private int _leftSidebarGroupDropBefore = -1;
+        private DispatcherTimer _leftSidebarGroupAutoScrollTimer = null;
         private bool _isNormalSidebarVisible = true;
         private bool _isCommitSearchPanelVisible = false;
         private double _sidebarMinWidth = 200;

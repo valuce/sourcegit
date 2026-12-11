@@ -1,4 +1,6 @@
-﻿using Avalonia.Controls;
+﻿using System.Collections.Generic;
+
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SourceGit.ViewModels
@@ -47,6 +49,12 @@ namespace SourceGit.ViewModels
             set;
         } = 250;
 
+        public List<string> RepositorySidebarGroupOrder
+        {
+            get => _repositorySidebarGroupOrder;
+            set => SetProperty(ref _repositorySidebarGroupOrder, value);
+        }
+
         public bool IsSidebarCollapsedInLocalChanges
         {
             get => _isSidebarCollapsedInLocalChanges;
@@ -81,6 +89,7 @@ namespace SourceGit.ViewModels
         private GridLength _stashesLeftWidth = new GridLength(300, GridUnitType.Pixel);
         private GridLength _commitDetailChangesLeftWidth = new GridLength(256, GridUnitType.Pixel);
         private GridLength _commitDetailFilesLeftWidth = new GridLength(256, GridUnitType.Pixel);
+        private List<string> _repositorySidebarGroupOrder = [];
         private bool _isSidebarCollapsedInLocalChanges = false;
     }
 }

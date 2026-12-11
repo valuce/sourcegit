@@ -964,6 +964,11 @@
   <x:String x:Key="Text.Repository.ShowLostCommits" xml:space="preserve">Показывать потерянные ревизии</x:String>
   <x:String x:Key="Text.Repository.ShowSubmodulesAsTree" xml:space="preserve">Показывать подмодули как дерево</x:String>
   <x:String x:Key="Text.Repository.ShowTagsAsTree" xml:space="preserve">Показывать метки как каталог</x:String>
+  <x:String x:Key="Text.Repository.SidebarGroup.MoveDown" xml:space="preserve">Переместить вниз</x:String>
+  <x:String x:Key="Text.Repository.SidebarGroup.MoveToBottom" xml:space="preserve">Переместить в конец</x:String>
+  <x:String x:Key="Text.Repository.SidebarGroup.MoveToTop" xml:space="preserve">Переместить в начало</x:String>
+  <x:String x:Key="Text.Repository.SidebarGroup.MoveUp" xml:space="preserve">Переместить вверх</x:String>
+  <x:String x:Key="Text.Repository.SidebarGroup.ResetOrder" xml:space="preserve">Сбросить порядок групп</x:String>
   <x:String x:Key="Text.Repository.Skip" xml:space="preserve">ПРОПУСТИТЬ</x:String>
   <x:String x:Key="Text.Repository.Statistics" xml:space="preserve">Статистика</x:String>
   <x:String x:Key="Text.Repository.Submodules" xml:space="preserve">ПОДМОДУЛИ</x:String>
