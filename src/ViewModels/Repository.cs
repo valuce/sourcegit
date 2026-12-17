@@ -543,6 +543,8 @@ namespace SourceGit.ViewModels
 
         public void Open()
         {
+            Commands.Command.RegisterRepository(FullPath, _settings);
+
             try
             {
                 _watcher = new Models.Watcher(this, FullPath, _gitCommonDir);
@@ -587,6 +589,8 @@ namespace SourceGit.ViewModels
 
             _watcher?.Dispose();
             _autoFetchTimer.Dispose();
+
+            Commands.Command.UnregisterRepository(FullPath);
         }
 
         public void SendNotification(string message, bool isError = false)
@@ -685,7 +689,7 @@ namespace SourceGit.ViewModels
         public async Task<bool> LockLFSFileAsync(string remote, string path)
         {
             var log = CreateLog("Lock LFS File");
-            var succ = await new Commands.LFS(FullPath)
+            var succ = await new Commands.LFS(FullPath) { SSHKey = GetRemoteSSHKey(remote) }
                 .Use(log)
                 .LockAsync(remote, path);
 
@@ -699,7 +703,7 @@ namespace SourceGit.ViewModels
         public async Task<bool> UnlockLFSFileAsync(string remote, string path, bool force, bool notify)
         {
             var log = CreateLog("Unlock LFS File");
-            var succ = await new Commands.LFS(FullPath)
+            var succ = await new Commands.LFS(FullPath) { SSHKey = GetRemoteSSHKey(remote) }
                 .Use(log)
                 .UnlockAsync(remote, path, force);
 
@@ -708,6 +712,14 @@ namespace SourceGit.ViewModels
 
             log.Complete();
             return succ;
+        }
+
+        /// <summary>
+        ///     The SSH key of the given remote, if it has one. Otherwise commands use the key of the repository.
+        /// </summary>
+        public string GetRemoteSSHKey(string remote)
+        {
+            return _remotes.Find(x => x.Name.Equals(remote, StringComparison.Ordinal))?.PrivateSSHKey;
         }
 
         public CommandLog CreateLog(string name)

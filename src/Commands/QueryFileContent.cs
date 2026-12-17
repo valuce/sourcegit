@@ -46,6 +46,11 @@ namespace SourceGit.Commands
             starter.RedirectStandardInput = true;
             starter.RedirectStandardOutput = true;
 
+            // Downloads the object when it is not stored locally yet.
+            var sshKey = Command.FindRepositorySSHKey(repo);
+            if (!string.IsNullOrEmpty(sshKey) && !starter.Environment.ContainsKey("GIT_SSH_COMMAND"))
+                starter.Environment.Add("GIT_SSH_COMMAND", Command.BuildSSHCommand(sshKey));
+
             var stream = new MemoryStream();
             try
             {

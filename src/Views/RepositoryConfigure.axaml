@@ -44,7 +44,7 @@
           <TextBlock Classes="tab_header" Text="{DynamicResource Text.Configure.Git}"/>
         </TabItem.Header>
 
-        <Grid Margin="16,4,16,8" RowDefinitions="32,32,32,32,32,32,32,32,32,32,32,32" ColumnDefinitions="Auto,*">
+        <Grid Margin="16,4,16,8" RowDefinitions="32,32,32,32,32,32,32,32,32,32,32,32,32" ColumnDefinitions="Auto,*">
           <TextBlock Grid.Row="0" Grid.Column="0"
                      HorizontalAlignment="Right" VerticalAlignment="Center"
                      Margin="0,0,8,0"
@@ -142,18 +142,48 @@
           <TextBlock Grid.Row="5" Grid.Column="0"
                      HorizontalAlignment="Right" VerticalAlignment="Center"
                      Margin="0,0,8,0"
-                     Text="{DynamicResource Text.Preferences.GPG.UserKey}"/>
+                     Text="{DynamicResource Text.Configure.SSHKey}"
+                     ToolTip.Tip="{DynamicResource Text.Configure.SSHKey.Tip}"/>
           <TextBox Grid.Row="5" Grid.Column="1"
+                   x:Name="TxtSshKey"
+                   Height="28"
+                   CornerRadius="3"
+                   Watermark="{DynamicResource Text.Configure.SSHKey.Placeholder}"
+                   ToolTip.Tip="{DynamicResource Text.Configure.SSHKey.Tip}"
+                   Text="{Binding SSHKey, Mode=TwoWay}">
+            <TextBox.InnerRightContent>
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="icon_button"
+                        Focusable="False"
+                        IsVisible="{Binding SSHKey, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Command="{Binding ClearSSHKey}">
+                  <Path Width="16" Height="16" Margin="0,0,0,0" Data="{StaticResource Icons.Clear}" Fill="{DynamicResource Brush.FG1}"/>
+                </Button>
+                <Button Classes="icon_button" Width="30" Height="30" Click="PickSSHKey" ToolTip.Tip="{DynamicResource Text.SSHKey.Pick}">
+                  <Path Width="14" Height="14" Data="{StaticResource Icons.Tool}" Fill="{DynamicResource Brush.FG1}"/>
+                </Button>
+                <Button Classes="icon_button" Width="30" Height="30" Click="SelectSSHKey" ToolTip.Tip="{DynamicResource Text.SSHKey.Browse}">
+                  <Path Data="{StaticResource Icons.Folder.Open}" Fill="{DynamicResource Brush.FG1}"/>
+                </Button>
+              </StackPanel>
+            </TextBox.InnerRightContent>
+          </TextBox>
+
+          <TextBlock Grid.Row="6" Grid.Column="0"
+                     HorizontalAlignment="Right" VerticalAlignment="Center"
+                     Margin="0,0,8,0"
+                     Text="{DynamicResource Text.Preferences.GPG.UserKey}"/>
+          <TextBox Grid.Row="6" Grid.Column="1"
                    Height="28"
                    CornerRadius="3"
                    Watermark="{DynamicResource Text.Preferences.GPG.UserKey.Placeholder}"
                    Text="{Binding GPGUserSigningKey, Mode=TwoWay}"/>
 
-          <TextBlock Grid.Row="6" Grid.Column="0"
+          <TextBlock Grid.Row="7" Grid.Column="0"
                      Text="{DynamicResource Text.Configure.Git.ConventionalTypesOverride}"
                      HorizontalAlignment="Right"
                      Margin="0,0,8,0"/>
-          <TextBox Grid.Row="6" Grid.Column="1"
+          <TextBox Grid.Row="7" Grid.Column="1"
                    Height="28"
                    CornerRadius="3"
                    Text="{Binding ConventionalTypesOverride, Mode=TwoWay}">
@@ -164,26 +194,26 @@
             </TextBox.InnerRightContent>
           </TextBox>
 
-          <CheckBox Grid.Row="7" Grid.Column="1"
+          <CheckBox Grid.Row="8" Grid.Column="1"
                     Content="{DynamicResource Text.Preferences.GPG.CommitEnabled}"
                     IsChecked="{Binding GPGCommitSigningEnabled, Mode=TwoWay}"
                     ToolTip.Tip="commit.gpgsign=true"/>
 
-          <CheckBox Grid.Row="8" Grid.Column="1"
+          <CheckBox Grid.Row="9" Grid.Column="1"
                     Content="{DynamicResource Text.Preferences.GPG.TagEnabled}"
                     IsChecked="{Binding GPGTagSigningEnabled, Mode=TwoWay}"
                     ToolTip.Tip="tag.gpgsign=true"/>
 
-          <CheckBox Grid.Row="9" Grid.Column="1"
+          <CheckBox Grid.Row="10" Grid.Column="1"
                     Content="{DynamicResource Text.Preferences.Git.EnablePruneOnFetch}"
                     IsChecked="{Binding EnablePruneOnFetch, Mode=TwoWay}"
                     ToolTip.Tip="fetch.prune=true"/>
 
-          <CheckBox Grid.Row="10" Grid.Column="1"
+          <CheckBox Grid.Row="11" Grid.Column="1"
                     Content="{DynamicResource Text.Configure.Git.EnableRecursiveWhenAutoUpdatingSubmodules}"
                     IsChecked="{Binding EnableRecursiveWhenAutoUpdatingSubmodules, Mode=TwoWay}"/>
 
-          <CheckBox Grid.Row="11" Grid.Column="1"
+          <CheckBox Grid.Row="12" Grid.Column="1"
                     Content="{DynamicResource Text.Configure.Git.AskBeforeAutoUpdatingSubmodules}"
                     IsChecked="{Binding AskBeforeAutoUpdatingSubmodules, Mode=TwoWay}"/>
         </Grid>
