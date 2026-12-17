@@ -293,6 +293,9 @@
   <x:String x:Key="Text.Configure.OpenAI.Preferred.Tip" xml:space="preserve">Если «Предпочтительный сервис» установлен, SourceGit будет использовать только этот репозиторий. В противном случае, если доступно более одной услуги, будет отображено контекстное меню для выбора одной из них.</x:String>
   <x:String x:Key="Text.Configure.Proxy" xml:space="preserve">HTTP-прокси</x:String>
   <x:String x:Key="Text.Configure.Proxy.Placeholder" xml:space="preserve">HTTP-прокси для репозитория</x:String>
+  <x:String x:Key="Text.Configure.SSHKey" xml:space="preserve">SSH-ключ</x:String>
+  <x:String x:Key="Text.Configure.SSHKey.Placeholder" xml:space="preserve">Приватный SSH-ключ для git, LFS и подмодулей</x:String>
+  <x:String x:Key="Text.Configure.SSHKey.Tip" xml:space="preserve">Используется всеми командами git и Git LFS в этом репозитории, включая подмодули. Внешний репозиторий со своим SSH-ключом по-прежнему использует свой.</x:String>
   <x:String x:Key="Text.Configure.User" xml:space="preserve">Имя пользователя</x:String>
   <x:String x:Key="Text.Configure.User.Placeholder" xml:space="preserve">Имя пользователя репозитория</x:String>
   <x:String x:Key="Text.ConfigureCustomActionControls" xml:space="preserve">Пользовательское редактирование элементами действий</x:String>

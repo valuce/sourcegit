@@ -27,7 +27,7 @@ namespace SourceGit.ViewModels
             var log = _repo.CreateLog("LFS Pull");
             Use(log);
 
-            await new Commands.LFS(_repo.FullPath)
+            await new Commands.LFS(_repo.FullPath) { SSHKey = SelectedRemote.PrivateSSHKey }
                 .Use(log)
                 .PullAsync(SelectedRemote.Name);
 

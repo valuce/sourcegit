@@ -289,6 +289,9 @@
   <x:String x:Key="Text.Configure.OpenAI.Preferred.Tip" xml:space="preserve">If the 'Preferred Service' is set, SourceGit will only use it in this repository. Otherwise, if there is more than one service available, a context menu to choose one of them will be shown.</x:String>
   <x:String x:Key="Text.Configure.Proxy" xml:space="preserve">HTTP Proxy</x:String>
   <x:String x:Key="Text.Configure.Proxy.Placeholder" xml:space="preserve">HTTP proxy used by this repository</x:String>
+  <x:String x:Key="Text.Configure.SSHKey" xml:space="preserve">SSH Key</x:String>
+  <x:String x:Key="Text.Configure.SSHKey.Placeholder" xml:space="preserve">Private SSH key for git, LFS and submodules</x:String>
+  <x:String x:Key="Text.Configure.SSHKey.Tip" xml:space="preserve">Used by every git and Git LFS command of this repository, its submodules included. A remote that has its own SSH key keeps using that one.</x:String>
   <x:String x:Key="Text.Configure.User" xml:space="preserve">User Name</x:String>
   <x:String x:Key="Text.Configure.User.Placeholder" xml:space="preserve">User name for this repository</x:String>
   <x:String x:Key="Text.ConfigureCustomActionControls" xml:space="preserve">Edit Custom Action Controls</x:String>

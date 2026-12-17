@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -36,6 +37,67 @@ namespace SourceGit.Commands
         public CancellationToken CancellationToken { get; set; } = CancellationToken.None;
         public bool RaiseError { get; set; } = true;
         public Models.ICommandLog Log { get; set; } = null;
+
+        /// <summary>
+        ///     Commands that run in an opened repository, or in a folder inside it (a submodule), use the SSH key in its
+        ///     settings when they are not given another one (the key of a remote). It is passed with `GIT_SSH_COMMAND`,
+        ///     which the git processes of the submodules and git-lfs inherit, unlike the config of the repository.
+        /// </summary>
+        public static void RegisterRepository(string path, Models.RepositorySettings settings)
+        {
+            lock (s_repositories)
+                s_repositories[NormalizePath(path)] = settings;
+        }
+
+        public static void UnregisterRepository(string path)
+        {
+            lock (s_repositories)
+                s_repositories.Remove(NormalizePath(path));
+        }
+
+        /// <summary>
+        ///     Finds the SSH key of the innermost opened repository that has one and contains the given folder.
+        /// </summary>
+        public static string FindRepositorySSHKey(string dir)
+        {
+            if (string.IsNullOrEmpty(dir))
+                return null;
+
+            lock (s_repositories)
+            {
+                if (s_repositories.Count == 0)
+                    return null;
+
+                var path = NormalizePath(dir);
+                var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                string found = null;
+                var foundLength = -1;
+
+                foreach (var (repo, settings) in s_repositories)
+                {
+                    var key = settings.SSHKey;
+                    if (string.IsNullOrEmpty(key) || repo.Length <= foundLength)
+                        continue;
+
+                    var isInside = path.Length == repo.Length
+                        ? path.Equals(repo, comparison)
+                        : path.Length > repo.Length && path[repo.Length] == '/' && path.StartsWith(repo, comparison);
+
+                    if (isInside)
+                    {
+                        found = key;
+                        foundLength = repo.Length;
+                    }
+                }
+
+                return found;
+            }
+        }
+
+        public static string BuildSSHCommand(string sshKey)
+        {
+            return $"ssh -i '{sshKey}' -o AddKeysToAgent=yes";
+        }
 
         public async Task<bool> ExecAsync()
         {
@@ -215,9 +277,13 @@ namespace SourceGit.Commands
             if (!OperatingSystem.IsLinux())
                 start.Environment.Add("DISPLAY", "required");
 
-            // If an SSH private key was provided, sets the environment.
-            if (!start.Environment.ContainsKey("GIT_SSH_COMMAND") && !string.IsNullOrEmpty(SSHKey))
-                start.Environment.Add("GIT_SSH_COMMAND", $"ssh -i '{SSHKey}' -o AddKeysToAgent=yes");
+            // If an SSH private key was provided (or the repository has one), sets the environment.
+            if (!start.Environment.ContainsKey("GIT_SSH_COMMAND"))
+            {
+                var sshKey = string.IsNullOrEmpty(SSHKey) ? FindRepositorySSHKey(WorkingDirectory) : SSHKey;
+                if (!string.IsNullOrEmpty(sshKey))
+                    start.Environment.Add("GIT_SSH_COMMAND", BuildSSHCommand(sshKey));
+            }
 
             // Force the C locale on Unix, so that git's output (including fatal errors) can always be parsed.
             if (!OperatingSystem.IsWindows())
@@ -262,10 +328,26 @@ namespace SourceGit.Commands
             errs.Add(line);
         }
 
+        private static string NormalizePath(string path)
+        {
+            try
+            {
+                path = Path.GetFullPath(path);
+            }
+            catch
+            {
+                // Keep it as it is.
+            }
+
+            return path.Replace('\\', '/').TrimEnd('/');
+        }
+
         private class CapturedProcess
         {
             public Process Process { get; set; } = null;
         }
+
+        private static readonly Dictionary<string, Models.RepositorySettings> s_repositories = new();
 
         [GeneratedRegex(@"\d+%")]
         private static partial Regex REG_PROGRESS();

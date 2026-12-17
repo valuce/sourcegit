@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -19,6 +21,36 @@ namespace SourceGit.Views
 
             if (!Design.IsDesignMode && DataContext is ViewModels.RepositoryConfigure configure)
                 await configure.SaveAsync();
+        }
+
+        private async void PickSSHKey(object _, RoutedEventArgs e)
+        {
+            e.Handled = true;
+
+            var picked = await SSHKeyHelper.PickAsync(this, TxtSshKey.Text);
+            if (picked != null)
+                TxtSshKey.Text = picked;
+        }
+
+        private async void SelectSSHKey(object _, RoutedEventArgs e)
+        {
+            e.Handled = true;
+
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var startupDir = Path.Combine(home, ".ssh");
+            if (!Directory.Exists(startupDir))
+                startupDir = home;
+
+            var options = new FilePickerOpenOptions()
+            {
+                AllowMultiple = false,
+                FileTypeFilter = [new("SSHKey") { Patterns = ["*"] }],
+                SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(startupDir),
+            };
+
+            var selected = await StorageProvider.OpenFilePickerAsync(options);
+            if (selected.Count == 1)
+                TxtSshKey.Text = selected[0].Path.LocalPath;
         }
 
         private async void SelectConventionalTypesFile(object sender, RoutedEventArgs e)

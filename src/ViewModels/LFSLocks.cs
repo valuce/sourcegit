@@ -44,7 +44,7 @@ namespace SourceGit.ViewModels
             Task.Run(async () =>
             {
                 _userName = await new Commands.Config(repo.FullPath).GetAsync("user.name").ConfigureAwait(false);
-                _cachedLocks = await new Commands.LFS(_repo.FullPath).GetLocksAsync(_remote).ConfigureAwait(false);
+                _cachedLocks = await new Commands.LFS(_repo.FullPath) { SSHKey = _repo.GetRemoteSSHKey(_remote) }.GetLocksAsync(_remote).ConfigureAwait(false);
 
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -90,7 +90,9 @@ namespace SourceGit.ViewModels
             IsLoading = true;
 
             var log = _repo.CreateLog("Unlock LFS Locks");
-            var succ = await new Commands.LFS(_repo.FullPath).Use(log).UnlockMultipleAsync(_remote, locks, true);
+            var succ = await new Commands.LFS(_repo.FullPath) { SSHKey = _repo.GetRemoteSSHKey(_remote) }
+                .Use(log)
+                .UnlockMultipleAsync(_remote, locks, true);
             if (succ)
             {
                 _cachedLocks.RemoveAll(lfsLock => lfsLock.Owner.Name.Equals(_userName, StringComparison.Ordinal));

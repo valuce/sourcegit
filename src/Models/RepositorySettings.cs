@@ -42,6 +42,12 @@ namespace SourceGit.Models
             set;
         } = false;
 
+        public string SSHKey
+        {
+            get;
+            set;
+        } = string.Empty;
+
         public string PreferredOpenAIService
         {
             get;

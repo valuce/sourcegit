@@ -76,6 +76,12 @@ namespace SourceGit.ViewModels
             set => SetProperty(ref _httpProxy, value);
         }
 
+        public string SSHKey
+        {
+            get => _sshKey;
+            set => SetProperty(ref _sshKey, value);
+        }
+
         public string ConventionalTypesOverride
         {
             get => _repo.Settings.ConventionalTypesOverride;
@@ -155,6 +161,7 @@ namespace SourceGit.ViewModels
         public RepositoryConfigure(Repository repo)
         {
             _repo = repo;
+            _sshKey = repo.Settings.SSHKey;
 
             Remotes = new List<string>();
             foreach (var remote in _repo.Remotes)
@@ -198,6 +205,11 @@ namespace SourceGit.ViewModels
         public void ClearHttpProxy()
         {
             HttpProxy = string.Empty;
+        }
+
+        public void ClearSSHKey()
+        {
+            SSHKey = string.Empty;
         }
 
         public void AddCommitTemplate()
@@ -272,6 +284,8 @@ namespace SourceGit.ViewModels
 
         public async Task SaveAsync()
         {
+            // Applied on save only, so that commands never run with a half-typed path.
+            _repo.Settings.SSHKey = _sshKey?.Trim() ?? string.Empty;
             _repo.Settings.Save();
 
             await SetIfChangedAsync("user.name", UserName, "");
@@ -350,6 +364,7 @@ namespace SourceGit.ViewModels
         private readonly Repository _repo;
         private readonly Dictionary<string, string> _cached;
         private string _httpProxy;
+        private string _sshKey;
         private Models.CommitTemplate _selectedCommitTemplate = null;
         private Models.IssueTracker _selectedIssueTracker = null;
         private Models.CustomAction _selectedCustomAction = null;
