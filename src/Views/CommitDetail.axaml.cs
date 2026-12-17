@@ -315,8 +315,29 @@ namespace SourceGit.Views
             if (DataContext is not ViewModels.CommitDetail vm)
                 return;
 
-            if (sender is not ListBox { SelectedItem: Models.Change change })
+            if (sender is not ListBox { SelectedItem: ViewModels.ExpandableChange item })
                 return;
+
+            var change = item.Change;
+            if (e.KeyModifiers == KeyModifiers.None)
+            {
+                switch (e.Key)
+                {
+                    case Key.Right:
+                        item.IsExpanded = true;
+                        e.Handled = true;
+                        return;
+                    case Key.Left:
+                        item.IsExpanded = false;
+                        e.Handled = true;
+                        return;
+                    case Key.Enter:
+                    case Key.Space:
+                        item.IsExpanded = !item.IsExpanded;
+                        e.Handled = true;
+                        return;
+                }
+            }
 
             if (e.Key == Key.C &&
                 e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
@@ -339,11 +360,22 @@ namespace SourceGit.Views
             }
         }
 
+        private void OnChangeHeaderTapped(object sender, TappedEventArgs e)
+        {
+            if (sender is Grid { DataContext: ViewModels.ExpandableChange item })
+                item.IsExpanded = !item.IsExpanded;
+
+            e.Handled = true;
+        }
+
         private void OnChangeDoubleTapped(object sender, TappedEventArgs e)
         {
-            if (DataContext is ViewModels.CommitDetail detail && sender is Grid { DataContext: Models.Change change })
+            if (DataContext is ViewModels.CommitDetail detail && sender is Grid { DataContext: ViewModels.ExpandableChange item })
             {
-                detail.ChangeSelection = new(new List<Models.Change> { change });
+                // The first click of the double click has toggled the diff of this change: undo it.
+                item.IsExpanded = !item.IsExpanded;
+
+                detail.ChangeSelection = new(new List<Models.Change> { item.Change });
                 detail.ActiveTabIndex = 1;
             }
 
@@ -352,8 +384,8 @@ namespace SourceGit.Views
 
         private void OnChangeContextRequested(object sender, ContextRequestedEventArgs e)
         {
-            if (sender is Grid { DataContext: Models.Change change } grid)
-                CreateChangeContextMenu(change)?.Open(grid);
+            if (sender is Grid { DataContext: ViewModels.ExpandableChange item } grid)
+                CreateChangeContextMenu(item.Change)?.Open(grid);
             e.Handled = true;
         }
 
