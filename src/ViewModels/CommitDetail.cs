@@ -82,7 +82,17 @@ namespace SourceGit.ViewModels
         public List<Models.Change> Changes
         {
             get => _changes;
-            set => SetProperty(ref _changes, value);
+            set
+            {
+                if (SetProperty(ref _changes, value))
+                    ExpandableChanges = MakeExpandableChanges(value);
+            }
+        }
+
+        public List<ExpandableChange> ExpandableChanges
+        {
+            get => _expandableChanges;
+            private set => SetProperty(ref _expandableChanges, value);
         }
 
         public List<Models.Change> VisibleChanges
@@ -547,6 +557,16 @@ namespace SourceGit.ViewModels
                 DiffContext = null;
         }
 
+        private List<ExpandableChange> MakeExpandableChanges(List<Models.Change> changes)
+        {
+            var count = Math.Min(changes?.Count ?? 0, 100);
+            var items = new List<ExpandableChange>(count);
+            for (var i = 0; i < count; i++)
+                items.Add(new ExpandableChange(_repo.FullPath, _commit, changes[i]));
+
+            return items;
+        }
+
         private async Task<Models.InlineElementCollector> ParseInlinesInMessageAsync(string message)
         {
             var inlines = new Models.InlineElementCollector();
@@ -734,6 +754,7 @@ namespace SourceGit.ViewModels
         private Models.CommitFullMessage _fullMessage = null;
         private Models.CommitSignInfo _signInfo = null;
         private List<Models.Change> _changes = [];
+        private List<ExpandableChange> _expandableChanges = [];
         private List<Models.Change> _visibleChanges = [];
         private ChangeSelection _changeSelection = new(null);
         private string _searchChangeFilter = string.Empty;

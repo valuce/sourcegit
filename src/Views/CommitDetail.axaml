@@ -38,13 +38,42 @@
           <ListBox Background="Transparent"
                    Margin="64,0,12,4"
                    SelectionMode="Single"
-                   ItemsSource="{Binding Changes, Converter={x:Static c:ListConverters.Top100Changes}}"
+                   ItemsSource="{Binding ExpandableChanges}"
                    KeyDown="OnCommitListKeyDown">
             <ListBox.Styles>
               <Style Selector="ListBoxItem">
                 <Setter Property="Padding" Value="0"/>
                 <Setter Property="MinHeight" Value="24"/>
-                <Setter Property="CornerRadius" Value="4"/>
+                <Setter Property="Template">
+                  <ControlTemplate>
+                    <ContentPresenter Background="Transparent"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="Stretch"
+                                      VerticalContentAlignment="Top"/>
+                  </ControlTemplate>
+                </Setter>
+              </Style>
+
+              <Style Selector="Grid.change_header:pointerover > Border.change_header_bg">
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentHovered}"/>
+                <Setter Property="Opacity" Value=".5"/>
+              </Style>
+              <Style Selector="ListBoxItem:selected Grid.change_header > Border.change_header_bg">
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentHovered}"/>
+                <Setter Property="Opacity" Value="1"/>
+              </Style>
+              <Style Selector="ListBox:focus-within ListBoxItem:selected Grid.change_header > Border.change_header_bg">
+                <Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
+                <Setter Property="Opacity" Value=".65"/>
+              </Style>
+
+              <Style Selector="TextBlock.inline_diff_tip">
+                <Setter Property="Margin" Value="8,6"/>
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="Foreground" Value="{DynamicResource Brush.FG2}"/>
               </Style>
             </ListBox.Styles>
 
@@ -55,23 +84,170 @@
             </ListBox.ItemsPanel>
 
             <ListBox.ItemTemplate>
-              <DataTemplate DataType="m:Change">
-                <Grid Background="Transparent" Height="24" ColumnDefinitions="36,*" ContextRequested="OnChangeContextRequested" DoubleTapped="OnChangeDoubleTapped">
-                  <ToolTip.Tip>
-                    <TextBlock TextWrapping="Wrap">
-                      <Run Text="{Binding Path, Mode=OneWay}"/>
-                      <Run Text=" • " Foreground="Gray"/>
-                      <Run Text="{Binding IndexDesc, Mode=OneWay}" Foreground="Gray"/>
-                    </TextBlock>
-                  </ToolTip.Tip>
+              <DataTemplate DataType="vm:ExpandableChange">
+                <StackPanel Orientation="Vertical">
+                  <!-- Header -->
+                  <Grid Classes="change_header"
+                        Height="24"
+                        Background="Transparent"
+                        Tapped="OnChangeHeaderTapped"
+                        DoubleTapped="OnChangeDoubleTapped"
+                        ContextRequested="OnChangeContextRequested">
+                    <ToolTip.Tip>
+                      <TextBlock TextWrapping="Wrap">
+                        <Run Text="{Binding Change.Path, Mode=OneWay}"/>
+                        <Run Text=" • " Foreground="Gray"/>
+                        <Run Text="{Binding Change.IndexDesc, Mode=OneWay}" Foreground="Gray"/>
+                      </TextBlock>
+                    </ToolTip.Tip>
 
-                  <v:ChangeStatusIcon Grid.Column="0"
-                                      Width="14" Height="14"
-                                      HorizontalAlignment="Left"
-                                      Margin="16,0,0,0"
-                                      Change="{Binding}"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Path}" Margin="8,0" HorizontalAlignment="Stretch" TextTrimming="CharacterEllipsis"/>
-                </Grid>
+                    <Border Classes="change_header_bg" CornerRadius="4"/>
+
+                    <Grid ColumnDefinitions="24,22,*">
+                      <ToggleButton Grid.Column="0"
+                                    Classes="tree_expander"
+                                    HorizontalAlignment="Center"
+                                    IsHitTestVisible="False"
+                                    Focusable="False"
+                                    IsChecked="{Binding IsExpanded, Mode=OneWay}"/>
+                      <v:ChangeStatusIcon Grid.Column="1"
+                                          Width="14" Height="14"
+                                          HorizontalAlignment="Left"
+                                          Change="{Binding Change}"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Change.Path}" Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                  </Grid>
+
+                  <!-- Diff -->
+                  <Border Margin="0,2,0,8"
+                          BorderThickness="1"
+                          BorderBrush="{DynamicResource Brush.Border2}"
+                          CornerRadius="4"
+                          Background="{DynamicResource Brush.Contents}"
+                          ClipToBounds="True"
+                          IsVisible="{Binding IsExpanded}">
+                    <Grid>
+                      <v:LoadingIcon Width="16" Height="16"
+                                     Margin="8"
+                                     HorizontalAlignment="Left"
+                                     IsVisible="{Binding Diff.Content, Converter={x:Static ObjectConverters.IsNull}, FallbackValue=True}"/>
+
+                      <ContentControl Content="{Binding Diff.Content}">
+                        <ContentControl.DataTemplates>
+                          <!-- Text Diff -->
+                          <DataTemplate DataType="vm:TextDiffContext">
+                            <Grid ColumnDefinitions="Auto,*">
+                              <v:InlineTextDiffPresenter Grid.Column="0"
+                                                         IsGutter="True"
+                                                         Diff="{Binding Data}"
+                                                         Foreground="{DynamicResource Brush.FG1}"
+                                                         SecondaryForeground="{DynamicResource Brush.FG2}"
+                                                         LineBrush="{DynamicResource Brush.Border2}"
+                                                         IndicatorBackground="{DynamicResource Brush.Diff.EmptyBG}"
+                                                         AddedContentBackground="{DynamicResource Brush.Diff.AddedBG}"
+                                                         DeletedContentBackground="{DynamicResource Brush.Diff.DeletedBG}"
+                                                         FontFamily="{DynamicResource Fonts.Monospace}"
+                                                         FontSize="{Binding Source={x:Static vm:Preferences.Instance}, Path=EditorFontSize}"/>
+
+                              <ScrollViewer Grid.Column="1"
+                                            HorizontalScrollBarVisibility="Auto"
+                                            VerticalScrollBarVisibility="Disabled">
+                                <v:InlineTextDiffPresenter IsGutter="False"
+                                                           Diff="{Binding Data}"
+                                                           Foreground="{DynamicResource Brush.FG1}"
+                                                           SecondaryForeground="{DynamicResource Brush.FG2}"
+                                                           IndicatorBackground="{DynamicResource Brush.Diff.EmptyBG}"
+                                                           AddedContentBackground="{DynamicResource Brush.Diff.AddedBG}"
+                                                           DeletedContentBackground="{DynamicResource Brush.Diff.DeletedBG}"
+                                                           AddedHighlightBrush="{DynamicResource Brush.Diff.AddedHighlight}"
+                                                           DeletedHighlightBrush="{DynamicResource Brush.Diff.DeletedHighlight}"
+                                                           FontFamily="{DynamicResource Fonts.Monospace}"
+                                                           FontSize="{Binding Source={x:Static vm:Preferences.Instance}, Path=EditorFontSize}"
+                                                           TabWidth="{Binding Source={x:Static vm:Preferences.Instance}, Path=EditorTabWidth}"
+                                                           ShowHiddenSymbols="{Binding Source={x:Static vm:Preferences.Instance}, Path=ShowHiddenSymbolsInDiffView}"/>
+                              </ScrollViewer>
+                            </Grid>
+                          </DataTemplate>
+
+                          <!-- Binary Diff -->
+                          <DataTemplate DataType="m:BinaryDiff">
+                            <TextBlock Classes="inline_diff_tip">
+                              <Run Text="{DynamicResource Text.Diff.Binary}"/>
+                              <Run Text="  "/>
+                              <Run Text="{Binding OldSize, Mode=OneWay, Converter={x:Static c:LongConverters.ToFileSize}}" FontWeight="Normal"/>
+                              <Run Text=" → " FontWeight="Normal"/>
+                              <Run Text="{Binding NewSize, Mode=OneWay, Converter={x:Static c:LongConverters.ToFileSize}}" FontWeight="Normal"/>
+                            </TextBlock>
+                          </DataTemplate>
+
+                          <!-- LFS Diff -->
+                          <DataTemplate DataType="m:LFSDiff">
+                            <TextBlock Classes="inline_diff_tip">
+                              <Run Text="{DynamicResource Text.Diff.LFS}"/>
+                              <Run Text="  "/>
+                              <Run Text="{Binding Old.Size, Mode=OneWay, Converter={x:Static c:LongConverters.ToFileSize}}" FontWeight="Normal"/>
+                              <Run Text=" → " FontWeight="Normal"/>
+                              <Run Text="{Binding New.Size, Mode=OneWay, Converter={x:Static c:LongConverters.ToFileSize}}" FontWeight="Normal"/>
+                            </TextBlock>
+                          </DataTemplate>
+
+                          <!-- Image Diff -->
+                          <DataTemplate DataType="m:ImageDiff">
+                            <StackPanel Orientation="Horizontal" Margin="8" Spacing="16">
+                              <StackPanel Orientation="Vertical" Spacing="6" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Border Height="16" Background="{DynamicResource Brush.Badge}" CornerRadius="8" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Text.Diff.Old}" Margin="8,0" FontSize="10" Foreground="{DynamicResource Brush.BadgeFG}"/>
+                                  </Border>
+                                  <TextBlock Text="{Binding OldImageSize}" FontSize="11" VerticalAlignment="Center"/>
+                                  <TextBlock Text="{Binding OldFileSize, Converter={x:Static c:LongConverters.ToFileSize}}" FontSize="11" Foreground="{DynamicResource Brush.FG2}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Image Source="{Binding Old}" MaxWidth="320" MaxHeight="200" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                              </StackPanel>
+
+                              <StackPanel Orientation="Vertical" Spacing="6" IsVisible="{Binding New, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Border Height="16" Background="Green" CornerRadius="8" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Text.Diff.New}" Margin="8,0" FontSize="10" Foreground="White"/>
+                                  </Border>
+                                  <TextBlock Text="{Binding NewImageSize}" FontSize="11" VerticalAlignment="Center"/>
+                                  <TextBlock Text="{Binding NewFileSize, Converter={x:Static c:LongConverters.ToFileSize}}" FontSize="11" Foreground="{DynamicResource Brush.FG2}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Image Source="{Binding New}" MaxWidth="320" MaxHeight="200" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                              </StackPanel>
+                            </StackPanel>
+                          </DataTemplate>
+
+                          <!-- LFS Image Diff -->
+                          <DataTemplate DataType="vm:LFSImageDiff">
+                            <ContentControl Content="{Binding LFS}"/>
+                          </DataTemplate>
+
+                          <!-- Submodule Diff -->
+                          <DataTemplate DataType="m:SubmoduleDiff">
+                            <TextBlock Classes="inline_diff_tip" TextTrimming="CharacterEllipsis">
+                              <Run Text="{DynamicResource Text.Diff.Submodule}"/>
+                              <Run Text="  "/>
+                              <Run Text="{Binding Old.Commit.Subject, Mode=OneWay, FallbackValue=''}" FontWeight="Normal"/>
+                              <Run Text=" → " FontWeight="Normal"/>
+                              <Run Text="{Binding New.Commit.Subject, Mode=OneWay, FallbackValue=''}" FontWeight="Normal"/>
+                            </TextBlock>
+                          </DataTemplate>
+
+                          <!-- New Empty File -->
+                          <DataTemplate DataType="m:EmptyFile">
+                            <TextBlock Classes="inline_diff_tip" Text="{DynamicResource Text.Diff.EmptyFile}"/>
+                          </DataTemplate>
+
+                          <!-- Only EOL changes -->
+                          <DataTemplate DataType="m:NoOrEOLChange">
+                            <TextBlock Classes="inline_diff_tip" Text="{DynamicResource Text.Diff.NoChange}"/>
+                          </DataTemplate>
+                        </ContentControl.DataTemplates>
+                      </ContentControl>
+                    </Grid>
+                  </Border>
+                </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
