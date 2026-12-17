@@ -506,6 +506,12 @@
                     <Style Selector="ListBox.repo_left_content_list">
                       <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
                     </Style>
+
+                    <!-- Rows are one level below their group header: the expander of a top-level row is under the icon of the header, as the
+                         expander of a child row is under the icon of its parent, so every level is indented by the same 16px -->
+                    <Style Selector="ListBox.repo_left_content_list ListBoxItem">
+                      <Setter Property="Padding" Value="13,0,0,0"/>
+                    </Style>
                   </Grid.Styles>
 
                   <!-- Where a dragged group header will be dropped -->
