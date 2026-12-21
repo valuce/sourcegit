@@ -166,9 +166,7 @@ namespace SourceGit.ViewModels
                         if (c.WorkTree != Models.ChangeState.Untracked)
                             continue;
 
-                        var added = new Models.Change() { Path = c.Path };
-                        added.Set(Models.ChangeState.Added, Models.ChangeState.Untracked);
-                        changes.Add(added);
+                        changes.Add(new Models.Change() { Path = c.Path, Index = Models.ChangeState.Added, WorkTree = Models.ChangeState.Untracked });
                     }
 
                     changes.Sort((l, r) => Models.NumericSort.Compare(l.Path, r.Path));
