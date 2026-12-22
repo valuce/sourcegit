@@ -91,6 +91,9 @@ namespace SourceGit.Views
             _sidebarWidth = new GridLength(ViewModels.Preferences.Instance.Layout.RepositorySidebarWidth);
             InitializeComponent();
 
+            // The branch trees handle this event when the pointer is over their rows.
+            LeftSidebarScroller.AddHandler(DragDrop.DragOverEvent, OnLeftSidebarDragOver, RoutingStrategies.Bubble, true);
+
             _defaultLeftSidebarGroups =
             [
                 ("PinnedBranches", PinnedBranchGroupHeader, PinnedBranchTree),
@@ -850,12 +853,25 @@ namespace SourceGit.Views
 
         private void OnLeftSidebarGroupAutoScrollTick(object _1, EventArgs _2)
         {
-            if (!_isDraggingLeftSidebarGroup)
+            if (_isDraggingLeftSidebarGroup && AutoScrollLeftSidebar(_leftSidebarGroupDragPos.Y))
+                UpdateLeftSidebarGroupDropTarget();
+        }
+
+        private void OnLeftSidebarDragOver(object _, DragEventArgs e)
+        {
+            // The mouse wheel does not work while a branch is being dragged. This event is raised repeatedly, even if the
+            // pointer is held still, but much more often while it moves.
+            if (!BranchTree.IsDraggingBranch(e) || Environment.TickCount64 - _lastLeftSidebarDragScrollTime < 30)
                 return;
 
-            // Scroll the sidebar while the dragged header is held near (or beyond) its top or bottom edge.
+            if (AutoScrollLeftSidebar(e.GetPosition(LeftSidebarScroller).Y))
+                _lastLeftSidebarDragScrollTime = Environment.TickCount64;
+        }
+
+        private bool AutoScrollLeftSidebar(double y)
+        {
+            // Scroll the sidebar while the dragged item is held near (or beyond) its top or bottom edge.
             const double edge = 32;
-            var y = _leftSidebarGroupDragPos.Y;
             var height = LeftSidebarScroller.Viewport.Height;
             var step = 0.0;
             if (y < edge)
@@ -866,10 +882,10 @@ namespace SourceGit.Views
             var offset = LeftSidebarScroller.Offset;
             var target = Math.Clamp(offset.Y + step, 0, Math.Max(0, LeftSidebarScroller.Extent.Height - height));
             if (Math.Abs(target - offset.Y) < 0.5)
-                return;
+                return false;
 
             LeftSidebarScroller.Offset = offset.WithY(target);
-            UpdateLeftSidebarGroupDropTarget();
+            return true;
         }
 
         private void UpdateLeftSidebarGroupDropTarget()
@@ -1108,6 +1124,7 @@ namespace SourceGit.Views
         private ToggleButton _pressedLeftSidebarGroupHeader = null;
         private IPointer _leftSidebarGroupDragPointer = null;
         private Point _leftSidebarGroupDragPos;
+        private long _lastLeftSidebarDragScrollTime = 0;
         private bool _isDraggingLeftSidebarGroup = false;
         private int _leftSidebarGroupDropBefore = -1;
         private DispatcherTimer _leftSidebarGroupAutoScrollTimer = null;

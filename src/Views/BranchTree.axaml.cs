@@ -319,6 +319,11 @@ namespace SourceGit.Views
             InitializeComponent();
         }
 
+        public static bool IsDraggingBranch(DragEventArgs e)
+        {
+            return e.DataTransfer.Contains(_dndBranchFormat);
+        }
+
         public void Select(Models.Branch branch)
         {
             if (branch == null)
@@ -452,7 +457,7 @@ namespace SourceGit.Views
             if (node.Backend is not Models.Branch branch)
                 return;
 
-            if (branch is { IsLocal: true, IsDetachedHead: false })
+            if (!branch.IsDetachedHead)
             {
                 _pressedEvent = e;
                 _pressedBranch = branch;
@@ -494,17 +499,6 @@ namespace SourceGit.Views
             if (!e.DataTransfer.Contains(_dndBranchFormat))
                 return;
 
-            // The mouse wheel does not work while dragging, so scroll the sidebar when the pointer is close to its edges.
-            // NOTE: the header of the group (28px) is pinned at the top of the viewport and covers the rows below it.
-            if (this.FindAncestorOfType<ScrollViewer>() is { } scroller)
-            {
-                var y = e.GetPosition(scroller).Y;
-                if (y < 28 + 16)
-                    scroller.LineUp();
-                else if (y > scroller.Bounds.Height - 16)
-                    scroller.LineDown();
-            }
-
             var canDrop = TryGetBranchesToMerge(sender, e, out _, out _, out var node);
             SetDropTarget(canDrop ? node : null);
             e.DragEffects = canDrop ? DragDropEffects.Move : DragDropEffects.None;
@@ -524,7 +518,7 @@ namespace SourceGit.Views
                 return;
 
             if (TryGetBranchesToMerge(sender, e, out var source, out var into, out _))
-                (DataContext as ViewModels.Repository)?.MergeLocalBranch(source, into);
+                (DataContext as ViewModels.Repository)?.MergeBranchInto(source, into);
 
             e.Handled = true;
         }
@@ -549,7 +543,7 @@ namespace SourceGit.Views
             source = repo.Branches.Find(x => x.FullName.Equals(parts[1], StringComparison.Ordinal));
             into = branch;
             node = target;
-            return repo.CanMergeLocalBranch(source, into);
+            return repo.CanMergeBranchInto(source, into);
         }
 
         private void SetDropTarget(ViewModels.BranchTreeNode node)
