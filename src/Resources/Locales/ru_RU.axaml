@@ -690,6 +690,7 @@
   <x:String x:Key="Text.Merge" xml:space="preserve">Влить ветку</x:String>
   <x:String x:Key="Text.Merge.AutoStash" xml:space="preserve">Отложить и применить повторно локальные изменения</x:String>
   <x:String x:Key="Text.Merge.AutoStashKept" xml:space="preserve">Локальные изменения, отложенные перед слиянием, не удалось применить автоматически. Они сохранены в списке отложенных как «autostash».</x:String>
+  <x:String x:Key="Text.Merge.CheckoutFirst" xml:space="preserve">Перед слиянием произойдёт переключение на эту ветку</x:String>
   <x:String x:Key="Text.Merge.Edit" xml:space="preserve">Изменить сообщение слияния</x:String>
   <x:String x:Key="Text.Merge.Into" xml:space="preserve">В:</x:String>
   <x:String x:Key="Text.Merge.Mode" xml:space="preserve">Опции слияния:</x:String>

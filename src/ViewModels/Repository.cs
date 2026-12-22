@@ -1726,6 +1726,27 @@ namespace SourceGit.ViewModels
                 ShowPopup(new DeleteMultipleBranches(this, branches, isLocal));
         }
 
+        public bool CanMergeLocalBranch(Models.Branch source, Models.Branch into)
+        {
+            if (IsBare || _currentBranch == null)
+                return false;
+
+            if (source is not { IsLocal: true, IsDetachedHead: false } || into is not { IsLocal: true, IsDetachedHead: false })
+                return false;
+
+            // A branch used by another worktree can not be checked out here, so it is impossible to merge into it.
+            if (into.HasWorktree || source.FullName.Equals(into.FullName, StringComparison.Ordinal))
+                return false;
+
+            return CanCreatePopup();
+        }
+
+        public void MergeLocalBranch(Models.Branch source, Models.Branch into)
+        {
+            if (CanMergeLocalBranch(source, into))
+                ShowPopup(new Merge(this, source, into));
+        }
+
         public void MergeMultipleBranches(List<Models.Branch> branches)
         {
             if (CanCreatePopup())

@@ -432,6 +432,9 @@ namespace SourceGit.Views
 
         private void OnNodePointerPressed(object sender, PointerPressedEventArgs e)
         {
+            _pressedEvent = null;
+            _pressedBranch = null;
+
             var ctrl = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
             if (e.KeyModifiers.HasFlag(ctrl) || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
                 return;
@@ -449,7 +452,118 @@ namespace SourceGit.Views
             if (node.Backend is not Models.Branch branch)
                 return;
 
+            if (branch is { IsLocal: true, IsDetachedHead: false })
+            {
+                _pressedEvent = e;
+                _pressedBranch = branch;
+            }
+
             repo.NavigateToCommit(branch.Head);
+        }
+
+        private async void OnNodePointerMoved(object _, PointerEventArgs e)
+        {
+            if (_pressedEvent == null || _pressedBranch == null)
+                return;
+
+            if (DataContext is not ViewModels.Repository repo || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            var delta = e.GetPosition(this) - _pressedEvent.GetPosition(this);
+            if (delta.X * delta.X + delta.Y * delta.Y < 64)
+                return;
+
+            var trigger = _pressedEvent;
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(_dndBranchFormat, $"{repo.FullPath}\n{_pressedBranch.FullName}"));
+
+            _pressedEvent = null;
+            _pressedBranch = null;
+            await DragDrop.DoDragDropAsync(trigger, data, DragDropEffects.Move);
+        }
+
+        private void OnNodePointerReleased(object _1, PointerReleasedEventArgs _2)
+        {
+            _pressedEvent = null;
+            _pressedBranch = null;
+        }
+
+        private void OnNodeDragOver(object sender, DragEventArgs e)
+        {
+            // Other data, such as patch files, is handled by the repository view.
+            if (!e.DataTransfer.Contains(_dndBranchFormat))
+                return;
+
+            // The mouse wheel does not work while dragging, so scroll the sidebar when the pointer is close to its edges.
+            // NOTE: the header of the group (28px) is pinned at the top of the viewport and covers the rows below it.
+            if (this.FindAncestorOfType<ScrollViewer>() is { } scroller)
+            {
+                var y = e.GetPosition(scroller).Y;
+                if (y < 28 + 16)
+                    scroller.LineUp();
+                else if (y > scroller.Bounds.Height - 16)
+                    scroller.LineDown();
+            }
+
+            var canDrop = TryGetBranchesToMerge(sender, e, out _, out _, out var node);
+            SetDropTarget(canDrop ? node : null);
+            e.DragEffects = canDrop ? DragDropEffects.Move : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void OnNodeDragLeave(object _1, DragEventArgs _2)
+        {
+            SetDropTarget(null);
+        }
+
+        private void OnNodeDrop(object sender, DragEventArgs e)
+        {
+            SetDropTarget(null);
+
+            if (!e.DataTransfer.Contains(_dndBranchFormat))
+                return;
+
+            if (TryGetBranchesToMerge(sender, e, out var source, out var into, out _))
+                (DataContext as ViewModels.Repository)?.MergeLocalBranch(source, into);
+
+            e.Handled = true;
+        }
+
+        private bool TryGetBranchesToMerge(object sender, DragEventArgs e, out Models.Branch source, out Models.Branch into, out ViewModels.BranchTreeNode node)
+        {
+            source = null;
+            into = null;
+            node = null;
+
+            if (DataContext is not ViewModels.Repository repo)
+                return false;
+
+            if (sender is not Border { DataContext: ViewModels.BranchTreeNode { Backend: Models.Branch branch } target })
+                return false;
+
+            // The branch may come from the tab of another repository, or even from another window.
+            var parts = e.DataTransfer.TryGetValue(_dndBranchFormat)?.Split('\n');
+            if (parts is not { Length: 2 } || !parts[0].Equals(repo.FullPath, StringComparison.Ordinal))
+                return false;
+
+            source = repo.Branches.Find(x => x.FullName.Equals(parts[1], StringComparison.Ordinal));
+            into = branch;
+            node = target;
+            return repo.CanMergeLocalBranch(source, into);
+        }
+
+        private void SetDropTarget(ViewModels.BranchTreeNode node)
+        {
+            if (_dropTarget == node)
+                return;
+
+            if (_dropTarget != null)
+                _dropTarget.IsDropTarget = false;
+
+            _dropTarget = node;
+
+            if (_dropTarget != null)
+                _dropTarget.IsDropTarget = true;
         }
 
         private void OnNodesSelectionChanged(object _, SelectionChangedEventArgs e)
@@ -1488,5 +1602,10 @@ namespace SourceGit.Views
 
         private List<ViewModels.BranchTreeNode> _nodes = null;
         private bool _disableSelectionChangingEvent = false;
+
+        private static readonly DataFormat<string> _dndBranchFormat = DataFormat.CreateStringApplicationFormat("sourcegit-dnd-branch");
+        private PointerPressedEventArgs _pressedEvent = null;
+        private Models.Branch _pressedBranch = null;
+        private ViewModels.BranchTreeNode _dropTarget = null;
     }
 }

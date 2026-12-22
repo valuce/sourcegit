@@ -686,6 +686,7 @@
   <x:String x:Key="Text.Merge" xml:space="preserve">Merge Branch</x:String>
   <x:String x:Key="Text.Merge.AutoStash" xml:space="preserve">Stash &amp; reapply local changes</x:String>
   <x:String x:Key="Text.Merge.AutoStashKept" xml:space="preserve">Local changes stashed before the merge could not be reapplied automatically. They are kept in the stash list as "autostash".</x:String>
+  <x:String x:Key="Text.Merge.CheckoutFirst" xml:space="preserve">This branch will be checked out before the merge</x:String>
   <x:String x:Key="Text.Merge.Edit" xml:space="preserve">Customize merge message</x:String>
   <x:String x:Key="Text.Merge.Into" xml:space="preserve">Into:</x:String>
   <x:String x:Key="Text.Merge.Mode" xml:space="preserve">Merge Option:</x:String>

@@ -26,6 +26,11 @@ namespace SourceGit.ViewModels
             get;
         }
 
+        public bool NeedCheckout
+        {
+            get => _target != null && !_target.FullName.Equals(_repo.CurrentBranch?.FullName, StringComparison.Ordinal);
+        }
+
         public Models.MergeMode Mode
         {
             get => _mode;
@@ -81,6 +86,12 @@ namespace SourceGit.ViewModels
                 Test();
         }
 
+        public Merge(Repository repo, Models.Branch source, Models.Branch into)
+            : this(repo, source, into.Name, false)
+        {
+            _target = into;
+        }
+
         public Merge(Repository repo, Models.Commit source, string into)
         {
             _repo = repo;
@@ -110,7 +121,6 @@ namespace SourceGit.ViewModels
         public override async Task<bool> Sure()
         {
             using var lockWatcher = _repo.LockWatcher();
-            _repo.ClearCommitMessage();
             RememberMergeMode();
             ProgressDescription = $"Merging '{_sourceName}' into '{Into}' ...";
 
@@ -121,6 +131,18 @@ namespace SourceGit.ViewModels
             // away, or on commit / `merge --abort` after conflicts) and keeps them in the stash list when it cannot.
             var autoStash = AutoStash && CanAutoStash;
             var stashBefore = autoStash ? await new Commands.QueryRevisionByRefName(_repo.FullPath, "refs/stash").GetResultAsync() : null;
+
+            var needCheckout = NeedCheckout;
+            if (needCheckout && !await CheckoutTargetAsync(log, autoStash, stashBefore))
+            {
+                log.Complete();
+                _repo.MarkBranchesDirtyManually();
+
+                // Keep this popup to try again, unless the target has been checked out and only the local changes are in the way.
+                return !NeedCheckout;
+            }
+
+            _repo.ClearCommitMessage();
 
             var succ = await new Commands.Merge(_repo.FullPath, _sourceName, Mode.Arg, _canEditMessage && Edit, autoStash)
                 .Use(log)
@@ -149,6 +171,10 @@ namespace SourceGit.ViewModels
                 _repo.NavigateToCommit(head, true);
             }
 
+            // The refresh started by the checkout may have read the state before the merge.
+            if (needCheckout)
+                _repo.MarkBranchesDirtyManually();
+
             return true;
         }
 
@@ -159,6 +185,56 @@ namespace SourceGit.ViewModels
             var stashAfter = await new Commands.QueryRevisionByRefName(repo.FullPath, "refs/stash").GetResultAsync();
             if (!string.IsNullOrEmpty(stashAfter) && !stashAfter.Equals(stashBefore, StringComparison.Ordinal))
                 repo.SendNotification(App.Text("Merge.AutoStashKept"));
+        }
+
+        // Git only merges into HEAD, so the target has to be checked out first when it is not the current branch.
+        private async Task<bool> CheckoutTargetAsync(CommandLog log, bool autoStash, string stashBefore)
+        {
+            if (_repo.CurrentBranch is { IsDetachedHead: true } head)
+            {
+                var refs = await new Commands.QueryRefsContainsCommit(_repo.FullPath, head.Head).GetResultAsync();
+                if (refs.Count == 0 && !await App.AskConfirmAsync(App.Text("Checkout.WarnLostCommits")))
+                    return false;
+            }
+
+            var needPopStash = false;
+            if (autoStash)
+            {
+                var stashed = await new Commands.Stash(_repo.FullPath)
+                    .Use(log)
+                    .PushAsync("autostash", false);
+                if (!stashed)
+                    return false;
+
+                // Nothing is stashed when there are only untracked files. Do not pop a stash created by the user then.
+                var stashAfter = await new Commands.QueryRevisionByRefName(_repo.FullPath, "refs/stash").GetResultAsync();
+                needPopStash = !string.IsNullOrEmpty(stashAfter) && !stashAfter.Equals(stashBefore, StringComparison.Ordinal);
+            }
+
+            var succ = await new Commands.Checkout(_repo.FullPath)
+                .Use(log)
+                .BranchAsync(_target.Name, false);
+
+            if (succ)
+            {
+                await _repo.AutoUpdateSubmodulesAsync(log);
+                _repo.RefreshAfterCheckoutBranch(_target);
+            }
+
+            // Bring the local changes back even if the checkout failed. From here `git merge --autostash` takes care of them.
+            if (needPopStash)
+            {
+                var popped = await new Commands.Stash(_repo.FullPath)
+                    .Use(log)
+                    .PopAsync("stash@{0}");
+                if (!popped)
+                {
+                    await NotifyIfAutoStashKeptAsync(_repo, stashBefore);
+                    return false;
+                }
+            }
+
+            return succ;
         }
 
         private Models.MergeMode AutoSelectMergeMode()
@@ -223,6 +299,7 @@ namespace SourceGit.ViewModels
 
         private readonly Repository _repo = null;
         private readonly string _sourceName;
+        private readonly Models.Branch _target = null;
         private Models.MergeMode _mode = Models.MergeMode.Default;
         private Models.MergeMode _initialMode = null;
         private bool _rememberMode = true;
